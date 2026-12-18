@@ -12,6 +12,8 @@ Run the full 93-layer **2.8T total / 104B active** [`kindlingai/kimi-k3.1-pro-ex
 
 > Prebuilt macOS ARM64 `tensorfold-native` (`k10tp2`) binary is attached to the [Releases](https://github.com/drowzeys/keys-Kimi-K3.1pro-exlr8-k1.0-both-Mac-DGXspark/releases) page so Mac users can run TP=1 or TP=2 without installing Zig or Xcode.
 
+**Keys abliteration add-on** (optional): gated overlay [`drowzeys/keys-kimi-k3.1pro-unleashed-diablo-add-on`](https://huggingface.co/drowzeys/keys-kimi-k3.1pro-unleashed-diablo-add-on) — L10–70 `self_attn.o_proj` only. Spark Tessera gate **32/32 + 22/22**. See **[ABLIT.md](ABLIT.md)**.
+
 ---
 
 ## Measured Benchmarks (`benchmarks/bench.py`, Greedy `T=0`, `enable_thinking=false`)
