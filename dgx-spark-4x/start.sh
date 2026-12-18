@@ -1,7 +1,7 @@
 #!/bin/bash
 # start.sh RANK : pick the weights path, write recipe, start guard + cache dropper + one tesserax rank.
 set -u
-R=$1; CTX=${CTX:-131072}; SLOTS=${SLOTS:-1}; KVTOK=${KVTOK:-$CTX}; ROWS=${ROWS:-512}; HEAD_DTYPE=${HEAD_DTYPE:-int4_g32}; WEIGHT_DTYPE=${WEIGHT_DTYPE:-int4_g32}; SUM_WIRE=${SUM_WIRE:-fp8}; MOE_MODE=${MOE_MODE:-tp}; MODEL_NAME=${MODEL_NAME:-kimi-k3.1-pro-exlr8-q4d}
+R=$1; CTX=${CTX:-524288}; SLOTS=${SLOTS:-1}; KVTOK=${KVTOK:-$CTX}; ROWS=${ROWS:-512}; HEAD_DTYPE=${HEAD_DTYPE:-int4_g32}; WEIGHT_DTYPE=${WEIGHT_DTYPE:-int4_g32}; SUM_WIRE=${SUM_WIRE:-fp8}; MOE_MODE=${MOE_MODE:-tp}; MODEL_NAME=${MODEL_NAME:-kimi-k3.1-pro-exlr8-q4d}
 G=~/kimik31; mkdir -p $G/recipe-run $G/m2
 # Weights: one copy on .2 NVMe. .2 reads it locally, .3 over its NFS mount, .5/.1 over sshfs from .2.
 if [ -d ~/models-local/$MODEL_NAME/experts ]; then M=~/models-local/$MODEL_NAME

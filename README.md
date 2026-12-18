@@ -2,13 +2,13 @@
 
 Run the full 93-layer **2.8T total / 104B active** [`kindlingai/kimi-k3.1-pro-exlr8`](https://huggingface.co/kindlingai/kimi-k3.1-pro-exlr8) (**EXLR8 K1.0**: `q7x` 1.0 bpw routed experts + `mul1` K3 shared experts) with [`Inferact/Kimi-K3.1-Pro-DSpark`](https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark) speculative decoding on **both** platforms:
 
-1. **Apple Silicon Mac Studio (TensorFold Native Metal)**:
-   - **Single 512 GB M5 Ultra (`TP=1`)**: `12.96 → 18.30 tok/s` prose (`+41%`), `18.91 → 25.92 tok/s` code (`+37%`), `8 s` cold boot.
-   - **Dual M5 Ultra (`512 GB + 256 GB`, `TP=2` over 4× Thunderbolt 5 MCDMA)**: `12.96 → 25.19 tok/s` prose (`+94%`, `31.45 tok/s` smoke), `18.91 → 39.90 tok/s` code (`2.11×`), `4 s` cold boot, zero extra disk on Mac A (`KIMI_SLICE_HALVES=0:16`).
-2. **4× NVIDIA DGX Spark (GB10, `TP=4` over Dual-Rail 200GbE ConnectX-7 RoCEv2, Tessera v0.8.8)**:
-   - Native **`INT4_G32` Q4-dense** shadow conversion (`577` `int8 g32` dense matrices → `int4 g32`, cutting dense reads in half and saving `~5–6 GiB` RAM/Spark) + `moe = "tp"` + 2-lane 50 GB/s ARX FP8 + DSpark with online TTT & 2-pass beam:
+1. **Apple Silicon Mac Studio (TensorFold Native Metal — `1M` Context)**:
+   - **Single 512 GB M5 Ultra (`TP=1`, `1,048,576` context)**: `12.96 → 18.30 tok/s` prose (`+41%`), `18.91 → 25.92 tok/s` code (`+37%`), `8 s` cold boot.
+   - **Dual M5 Ultra (`512 GB + 256 GB`, `TP=2` over 4× Thunderbolt 5 MCDMA, `1,048,576` context)**: `12.96 → 25.19 tok/s` prose (`+94%`, `31.48 tok/s` smoke), `18.91 → 39.90 tok/s` code (`2.11×`), **`141–148 tok/s` cold prefill** (`14.19 s` @ 2K, `55.00 s` @ 8K, `110.89 s` @ 16K), `4 s` cold boot, zero extra disk on Mac A (`KIMI_SLICE_HALVES=0:16`).
+2. **4× NVIDIA DGX Spark (GB10, `TP=4` over Dual-Rail 200GbE ConnectX-7 RoCEv2, Tessera v0.8.8 — `512K` Context)**:
+   - Native **`INT4_G32` Q4-dense** shadow conversion (`577` `int8 g32` dense matrices → `int4 g32`, cutting dense reads in half and saving `~5–6 GiB` RAM/Spark so **`524,288` (512K)** `int4` KV context fits at `101.4–106.1 GiB` peak / `121.6 GiB` Spark) + `moe = "tp"` + 2-lane 50 GB/s ARX FP8 + DSpark with online TTT & 2-pass beam:
    - **`10.67 → 22.45 tok/s` prose** (`24.43 tok/s` `/tune/measure`, `29.16 tok/s` smoke — **`2.1–2.3×` over baseline**, beating Kindling's official 4× Spark `15.74 tok/s` by **`+43%`**).
-   - **`10.86 → 42.39 tok/s` code** (**`3.90×` over baseline**, beating Kindling's official `21.85 tok/s` by **`+94%`**), **`0.27–0.30 s` TTFT**, full Tessera feature set (`temperature=0.6`, tool calling, thinking, 131K context).
+   - **`10.86 → 42.39 tok/s` code** (**`3.90×` over baseline**, beating Kindling's official `21.85 tok/s` by **`+94%`**), **`458–486 tok/s` cold prefill** (`4.14 s` @ 2K, `17.78 s` @ 8K, `34.69 s` @ 16K, `69.94 s` @ 32K, `0.27–0.30 s` short-prompt TTFT), full Tessera feature set (`temperature=0.6`, tool calling, thinking).
 
 > Prebuilt macOS ARM64 `tensorfold-native` (`k10tp2`) binary is attached to the [Releases](https://github.com/drowzeys/keys-Kimi-K3.1pro-exlr8-k1.0-both-Mac-DGXspark/releases) page so Mac users can run TP=1 or TP=2 without installing Zig or Xcode.
 
@@ -16,14 +16,28 @@ Run the full 93-layer **2.8T total / 104B active** [`kindlingai/kimi-k3.1-pro-ex
 
 ## Measured Benchmarks (`benchmarks/bench.py`, Greedy `T=0`, `enable_thinking=false`)
 
-| Platform & Engine | Workload | Baseline | Tuned Step 1 | **Final Optimized** | Total Speedup | Memory / Notes |
-|---|---|---:|---:|---:|---:|---|
-| **Mac Studio TP=1** (1× 512 GB M5 Ultra, TensorFold Metal `k10h`) | Prose (`200` / `400` tok) | `12.96 tok/s` | `15.33` *(Q4 dense)* | **`18.30`** / **`17.92 tok/s`** | **`+41%`** | `170.8 GiB` reclaimable, `8 s` load |
-| | Code (`400` tok) | `18.91 tok/s` | — | **`25.92 tok/s`** | **`+37%`** | Smoke `22.36 tok/s` |
-| **Mac Studio TP=2** (512 GB + 256 GB M5 Ultra, 4× TB5 MCDMA, `k10tp2`) | Prose (`200` / `400` tok) | `12.96 tok/s` | `18.30` *(TP=1)* | **`25.19`** / **`24.64 tok/s`** | **`+94%` (`1.94×`)** | `4 s` load; Mac A `171.3 GiB` / Mac B `127.8 GiB` reclaimable |
-| | Code (`400` tok) | `18.91 tok/s` | `25.92` *(TP=1)* | **`39.90 tok/s`** | **`+111%` (`2.11×`)** | Smoke **`31.45 tok/s`**, bit-exact |
-| **4× DGX Spark TP=4** (4× GB10 128 GB, Tessera v0.8.8, Q4-Dense + `moe=tp`) | Prose (`400` tok / `/tune/measure`) | `10.67 tok/s` | `18.12–20.18` *(`q8_0`)* | **`22.45`** / **`24.43 tok/s`** | **`+110–129%` (`2.1–2.3×`)** | Peak `98.6–99.9 GiB` / `104.8 GiB` guard, TTFT **`0.27 s`** |
-| | Code (`400` tok) | `10.86 tok/s` | `33.65` *(`q8_0`)* | **`42.39 tok/s`** | **`+290%` (`3.90×`)** | Smoke **`29.16 tok/s`**, official 4× Kindling is `15.74` / `21.85` |
+### Decode, Prose & Context Window
+
+| Platform & Engine | Context Window | Workload | Baseline | Tuned Step 1 | **Final Optimized** | Total Speedup | Short TTFT / Memory Notes |
+|---|---:|---|---:|---:|---:|---:|---|
+| **Mac Studio TP=1** (1× 512 GB M5 Ultra, TensorFold Metal `k10h`) | **`1,048,576`** (`1M`) | Prose (`200` / `400` tok) | `12.96 tok/s` | `15.33` *(Q4 dense)* | **`18.30`** / **`17.92 tok/s`** | **`+41%`** | `170.8 GiB` reclaimable, `8 s` load |
+| | | Code (`400` tok) | `18.91 tok/s` | — | **`25.92 tok/s`** | **`+37%`** | Smoke `22.36 tok/s` |
+| **Mac Studio TP=2** (512 GB + 256 GB M5 Ultra, 4× TB5 MCDMA, `k10tp2`) | **`1,048,576`** (`1M`) | Prose (`200` / `400` tok) | `12.96 tok/s` | `18.30` *(TP=1)* | **`25.19`** / **`24.64 tok/s`** | **`+94%` (`1.94×`)** | TTFT `1.49 s`, `4 s` load; Mac A `171.1 GiB` / Mac B `139.6 GiB` reclaimable at `1M` |
+| | | Code (`400` tok) | `18.91 tok/s` | `25.92` *(TP=1)* | **`39.90 tok/s`** | **`+111%` (`2.11×`)** | Smoke **`31.48 tok/s`** (`1M`), bit-exact |
+| **4× DGX Spark TP=4** (4× GB10 128 GB, Tessera v0.8.8, Q4-Dense + `moe=tp`) | **`524,288`** (`512K`)* | Prose (`400` tok / `/tune/measure`) | `10.67 tok/s` | `18.12–20.18` *(`q8_0`)* | **`22.45`** / **`24.43 tok/s`** | **`+110–129%` (`2.1–2.3×`)** | TTFT **`0.27 s`**; `98.6–99.9 GiB` peak @ `128K`, `101.4–106.1 GiB` peak @ `512K` (`112.0 GiB` guard) |
+| | | Code (`400` tok) | `10.86 tok/s` | `33.65` *(`q8_0`)* | **`42.39 tok/s`** | **`+290%` (`3.90×`)** | TTFT **`0.30 s`**, Smoke **`29.16 tok/s`**; official 4× Kindling is `15.74` / `21.85` |
+
+<sub>*On 4× DGX Spark with `kv_dtype = "int4"`, KV cache is `2.54 GiB` per `128K` tokens (`10.15 GiB` at `512K`). Decode & cold prefill TTFT below were measured on the live `Q4-dense + moe=tp` cluster at `128K` (`98.6–99.9 GiB` peak), and `512K` (`524,288`) verified weight+KV load across all 4 ranks at `101.35–106.11 GiB` peak (`~10–15 GiB` headroom on each `121.6 GiB` Spark).</sub>
+
+### Cold Prefill TTFT & Prefill Throughput (`benchmarks/bench.py ttft`)
+
+| Prompt Size | **4× DGX Spark TP=4** TTFT | **4× DGX Spark TP=4** Prefill | **Mac Studio TP=2 (`1M` ctx)** TTFT | **Mac Studio TP=2 (`1M` ctx)** Prefill |
+|---|---:|---:|---:|---:|
+| **Short (`~30` tok, prose/code)** | **`0.27–0.30 s`** | — | **`1.49 s`** | — |
+| **2K** (`~2,000` tok) | **`4.14 s`** (`2,009` tok) | **`486 tok/s`** | **`14.19 s`** (`1,996` tok) | **`141 tok/s`** |
+| **8K** (`~8,132` tok) | **`17.78 s`** (`8,133` tok) | **`458 tok/s`** | **`55.00 s`** (`8,132` tok) | **`148 tok/s`** |
+| **16K** (`~16,260` tok) | **`34.69 s`** (`16,255` tok) | **`469 tok/s`** | **`110.89 s`** (`16,264` tok) | **`147 tok/s`** |
+| **32K** (`32,651` tok) | **`69.94 s`** (`32,651` tok) | **`467 tok/s`** | — | — |
 
 ---
 
@@ -38,7 +52,7 @@ Run the full 93-layer **2.8T total / 104B active** [`kindlingai/kimi-k3.1-pro-ex
 │   ├── recipe.toml                     # Tuned Tessera v0.8.8 recipe (ARX fp8, moe=tp, DSpark+TTT+beam)
 │   ├── start.sh                        # Per-rank node launcher (local NVMe / NFS / sshfs)
 │   ├── serve.sh                        # 4-node cluster orchestrator (start | stop | status)
-│   ├── guard.sh                        # Per-node unified memory drop guard (104.8 GiB limit)
+│   ├── guard.sh                        # Per-node unified memory drop guard (112.0 GiB limit for 512K ctx)
 │   └── dropper.sh                      # Load-time Linux page-cache dropper
 └── mac-studio/
     ├── patches/
@@ -82,7 +96,9 @@ Run the full 93-layer **2.8T total / 104B active** [`kindlingai/kimi-k3.1-pro-ex
    bash dgx-spark-4x/serve.sh start
    bash dgx-spark-4x/serve.sh status
    URL=http://<RANK0_IP>:8100/v1 PASSES=2 NTOK=400 python3 benchmarks/bench.py decode
+   URL=http://<RANK0_IP>:8100/v1 python3 benchmarks/bench.py ttft
    ```
+   *(Default `CTX=524288` uses `10.15 GiB` `int4` KV cache per Spark; override with `CTX=262144` or `CTX=131072` if you want extra RAM headroom.)*
 
 ---
 
@@ -129,9 +145,10 @@ Key TP=1 env defaults baked into `serve_tp1.sh`:
 4. Benchmark:
    ```bash
    URL=http://<MACA_IP>:8050/v1 PASSES=2 NTOK=400 python3 benchmarks/bench.py decode
+   URL=http://<MACA_IP>:8050/v1 python3 benchmarks/bench.py ttft
    ```
 Key TP=2 env defaults baked into `serve_tp2_r0.sh` / `serve_tp2_r1.sh`:
-`KIMI_SLICE_HALVES=0:16 KIMI_DENSE_Q8=0 KIMI_INT8_Q4=1 KIMI_TP1_COSTS=0 KIMI_BEAM_PASS2=0 KIMI_VERIFY_WINDOW=8 KIMI_PAIR_COMPACT=0`
+`CTX=1048576 KIMI_SLICE_HALVES=0:16 KIMI_DENSE_Q8=0 KIMI_INT8_Q4=1 KIMI_TP1_COSTS=0 KIMI_BEAM_PASS2=0 KIMI_VERIFY_WINDOW=8 KIMI_PAIR_COMPACT=0`
 
 ---
 

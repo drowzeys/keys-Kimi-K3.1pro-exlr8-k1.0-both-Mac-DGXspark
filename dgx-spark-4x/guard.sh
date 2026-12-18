@@ -1,6 +1,6 @@
 #!/bin/bash
 # Kill-guard: kills tesserax if MemAvailable drops more than LIMIT GiB below the baseline taken at start.
-LIMIT=${LIMIT:-104.8}; G=~/kimik31; LOG=$G/guard.log
+LIMIT=${LIMIT:-112.0}; G=~/kimik31; LOG=$G/guard.log
 base=$(awk '/MemAvailable/{print $2}' /proc/meminfo); peak=0
 echo "$(date +%T) base $((base/1048576)) GiB limit $LIMIT" > $LOG
 while sleep 1; do

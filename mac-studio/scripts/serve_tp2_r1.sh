@@ -2,7 +2,7 @@
 BIN=${BIN:-$HOME/claude-tmp/kimi-exlr8/tensorfold-native.k10tp2}
 MODEL=${MODEL:-$HOME/models/kimi-k3.1-pro-exlr8-k1-r1}
 SPEEDUP=${SPEEDUP:-$HOME/kimi-k10/rank1-kimi-k10.json}
-CTX=${CTX:-131072}
+CTX=${CTX:-1048576}
 PORT=${PORT:-8051}
 MIN_GB=${MIN_GB:-42}
 export KIMI_DENSE_Q8=${KIMI_DENSE_Q8:-0}
