@@ -1,0 +1,18 @@
+{
+  "rank": 1,
+  "library": "/Users/YOURUSER/.local/opt/ergo-pair/libmcdma-fabric.dylib",
+  "links": [
+    {
+      "peer": 0,
+      "devices": ["rdma_en4", "rdma_en5", "rdma_en13", "rdma_en3"],
+      "vias": [
+        "en4/169.254.MACA_LINK0_IP",
+        "en5/169.254.MACA_LINK1_IP",
+        "en13/169.254.MACA_LINK2_IP",
+        "en3/169.254.MACA_LINK3_IP"
+      ],
+      "port": 9120,
+      "name": "kimik31"
+    }
+  ]
+}
