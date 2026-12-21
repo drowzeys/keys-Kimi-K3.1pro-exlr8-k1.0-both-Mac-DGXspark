@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-BIN=${BIN:-$HOME/kimi-k10/bin/tensorfold-native.k10tp2}
+BIN=${BIN:-$HOME/kimi-k10/bin/tensorfold-native.k10o3}
 MODEL=${MODEL:-$HOME/models/kimi-k3.1-pro-exlr8-k1}
 DRAFTER=${DRAFTER:-$HOME/models/Kimi-K3.1-Pro-DSpark}
 SPEEDUP=${SPEEDUP:-$HOME/kimi-k10/rank0-kimi-k10.json}
@@ -10,12 +10,16 @@ CACHE=${CACHE:-8}
 export KIMI_SLICE_HALVES=${KIMI_SLICE_HALVES:-0:16}
 export KIMI_DENSE_Q8=${KIMI_DENSE_Q8:-0}
 export KIMI_INT8_Q4=${KIMI_INT8_Q4:-1}
-export KIMI_TP1_COSTS=${KIMI_TP1_COSTS:-0}
-export KIMI_BEAM_PASS2=${KIMI_BEAM_PASS2:-0}
-export KIMI_BEAM_THRESH_PCT=${KIMI_BEAM_THRESH_PCT:-78}
-export KIMI_VERIFY_WINDOW=${KIMI_VERIFY_WINDOW:-8}
+export KIMI_DENSE_MMA_MIN=${KIMI_DENSE_MMA_MIN:-1}
+export KIMI_RPF=${KIMI_RPF:-3}
+export KIMI_DENSE_WIDE=${KIMI_DENSE_WIDE:-1}
+export KIMI_PREFILL_ROWS=${KIMI_PREFILL_ROWS:-4096}
+export KIMI_PIPE=${KIMI_PIPE:-1}
+export KIMI_WIRE16=${KIMI_WIRE16:-1}
+export KIMI_MLA_T=${KIMI_MLA_T:-1}
+export KIMI_TREE=${KIMI_TREE:-0}
+export KIMI_WINDOW_COSTS=${KIMI_WINDOW_COSTS:-76,77,88,99,112,126,138,152}
 export KIMI_PAIR_COMPACT=${KIMI_PAIR_COMPACT:-0}
-export KIMI_SMALL_SPLIT=${KIMI_SMALL_SPLIT:-48}
 cd ~/kimi-k10
 $BIN serve $MODEL --speed-up $SPEEDUP --host 0.0.0.0 --port $PORT --context $CTX --parallel 1 --name kimi-k3.1-pro --drafter $DRAFTER --prompt-cache-gib $CACHE --keep-warm 31536000 --no-update-check $EXTRA > ~/kimi-k10/serve_r0.log 2>&1 &
 Q=$!; echo $Q > ~/kimi-k10/serve.pid
